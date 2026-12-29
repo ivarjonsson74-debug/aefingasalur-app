@@ -1,0 +1,59 @@
+{
+  "id": "./",
+  "name": "Æfingasalur · Glærur og glósur",
+  "short_name": "Æfingasalur",
+  "description": "Æfðu fyrirlestra við lifandi áheyrendur — 100% staðbundið, án nettengingar.",
+  "lang": "is",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#102322",
+  "theme_color": "#102322",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Fyrirlestur (6 áheyrendur)",
+      "short_name": "Fyrirlestur",
+      "url": "./index.html",
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Við myndavél (1 áheyrandi)",
+      "short_name": "Myndavél",
+      "url": "./index.html?mode=camera",
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
