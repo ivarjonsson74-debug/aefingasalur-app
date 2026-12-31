@@ -659,6 +659,8 @@ dialog{overscroll-behavior:contain}
   padding-right:max(12px,env(safe-area-inset-right,0px));
  }
  .videoToggle{height:38px;font-size:13px;padding:0 10px}
+ #opener{padding-bottom:0}
+ #opener .modActions{position:sticky;bottom:0;background:var(--paper);margin:14px -18px 0;padding:10px 18px max(12px,env(safe-area-inset-bottom));border-top:1px solid #c6d2c8;z-index:3}
 }
 @media(max-width:420px){
  .camera #camTimer{display:none}
@@ -799,12 +801,12 @@ dialog{overscroll-behavior:contain}
  <section id="dropArea">
   <button id="pickBoth" data-icon="upload" class="deep">Velja skrár</button>
   <span class="small">eða slepptu skránum hér</span>
-  <input type="file" id="bothFiles" hidden multiple accept=".pptx,.pdf,.docx,.txt,.md,.json">
+  <input type="file" id="bothFiles" class="visually-hidden" tabindex="-1" multiple accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.txt,text/plain,.md,text/markdown,.json,application/json">
  </section>
  <div class="slot" id="slotDeck"><button class="sub" id="pickDeck" data-icon="slides">Glærur</button><span id="deckName">PowerPoint (.pptx) eða PDF</span><button class="icon" id="omitDeck" data-icon="close" aria-label="Sleppa glærum" hidden></button></div>
- <input type="file" id="deckFile" hidden accept=".pptx,.pdf">
+ <input type="file" id="deckFile" class="visually-hidden" tabindex="-1" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pdf,application/pdf">
  <div class="slot" id="slotDoc"><button class="sub" id="pickDoc" data-icon="write">Glósur</button><span id="docName">Word (.docx), textaskrá (.txt) eða Markdown (.md)</span><button class="icon" id="omitDoc" data-icon="close" aria-label="Sleppa glósum" hidden></button></div>
- <input type="file" id="docFile" hidden accept=".docx,.txt,.md">
+ <input type="file" id="docFile" class="visually-hidden" tabindex="-1" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.txt,text/plain,.md,text/markdown">
  <div class="opt-row" id="optDoc" hidden><label for="into">Setja glósurnar í</label><select id="into"><option value="text">Handrit</option><option value="notes">Stikkorð</option></select></div>
  <p class="small" id="openHint">Númeraðar fyrirsagnir eins og „Glæra 3“ auðvelda tenginguna. Ef engar glósur fylgja les salurinn minnispunkta úr PowerPoint. Skjöl eru lesin í vafranum á tölvunni þinni.</p>
  <p class="small" id="backupHint" hidden></p>
@@ -812,7 +814,7 @@ dialog{overscroll-behavior:contain}
  <p class="error" id="loadError" role="alert" hidden></p>
  <div class="modActions">
   <div class="dialogLinks"><button id="openBackup">Opna afrit</button><button id="onlyText">Líma inn texta</button></div>
-  <input type="file" id="backupFile" hidden accept=".json">
+  <input type="file" id="backupFile" class="visually-hidden" tabindex="-1" accept=".json,application/json">
   <button id="readFiles" class="deep" disabled>Skoða efnið</button>
  </div>
 </dialog>
@@ -2083,7 +2085,7 @@ async function readPdf(f,progress){
 }
 async function noteLines(file){
  let rows=[];
- if(ext(file)==='docx'){
+ if(fileKindSync(file)==='docx'){
   const files=await OfficeRead.readZip(await file.arrayBuffer());
   if(!files['word/document.xml'])warn('Þetta virðist ekki vera Word-skjal. Veldu .docx eða límdu textann inn.');
   const doc=parseXml(decode(files['word/document.xml']));
@@ -2640,40 +2642,87 @@ function openPicker(add=false,initial=[]){
  $('openTitle').textContent=add?'Tengja glósuskjal':'Opna efni';
  $('opener').querySelector('p').textContent=add?'Veldu skjal til að tengja við glærurnar sem þú ert með opnar. Nýjar glósur koma í stað textans í reitnum sem þú velur.':'Veldu glærurnar og glósurnar saman eða hvora skrá fyrir sig. Þú sérð hvernig þær raðast saman áður en þú byrjar.';
  $('slotDeck').hidden=$('opener').querySelector('.dialogLinks').hidden=add;
- $('bothFiles').accept=add?'.docx,.txt,.md':'.pptx,.pdf,.docx,.txt,.md,.json';
+ const isAnd=/Android/i.test(navigator.userAgent||'');
+ if(isAnd){
+  $('bothFiles').removeAttribute('accept');
+  $('deckFile').removeAttribute('accept');
+  $('docFile').removeAttribute('accept');
+ }else{
+  $('bothFiles').accept=add?'.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.txt,text/plain,.md,text/markdown':'.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.txt,text/plain,.md,text/markdown,.json,application/json';
+ }
  $('pickBoth').lastChild.textContent=add?'Velja glósuskjal':'Velja skrár';
  openDialog('opener');updateFiles();if(initial.length)handleFiles(initial)
 }
+function fmtSize(bytes){
+ if(!bytes)return '';
+ return bytes>=1048576?(bytes/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(bytes/1024))+' KB';
+}
+function fileKindSync(f){
+ if(f?._kind)return f._kind;
+ const e=ext(f);
+ if(['pptx','pdf','docx','txt','md','json'].includes(e))return e;
+ const t=(f?.type||'').toLowerCase();
+ if(t.includes('presentationml')||t.includes('powerpoint'))return 'pptx';
+ if(t==='application/pdf')return 'pdf';
+ if(t.includes('wordprocessingml')||t.includes('msword'))return 'docx';
+ if(t.includes('json'))return 'json';
+ if(t.startsWith('text/'))return 'txt';
+ return '';
+}
+async function detectFileKind(f){
+ let k=fileKindSync(f);
+ if(k){f._kind=k;return k}
+ try{
+  const head=new Uint8Array(await f.slice(0,8).arrayBuffer());
+  if(head.length>=4&&head[0]===0x25&&head[1]===0x50&&head[2]===0x44&&head[3]===0x46){f._kind='pdf';return 'pdf'}
+  if(head.length>=4&&head[0]===0x50&&head[1]===0x4B&&head[2]===0x03&&head[3]===0x04){
+   const zipFiles=await OfficeRead.readZip(await f.arrayBuffer());
+   if(zipFiles['ppt/presentation.xml']){f._kind='pptx';return 'pptx'}
+   if(zipFiles['word/document.xml']){f._kind='docx';return 'docx'}
+  }
+  const txt=(await f.slice(0,256).text()).trim();
+  if(txt.startsWith('{')&&txt.includes('aefingasalur-')){f._kind='json';return 'json'}
+ }catch{}
+ return '';
+}
 function updateFiles(){
  const {deck,doc,backup}=upload;
- $('deckName').textContent=deck?.name||'PowerPoint (.pptx) eða PDF';$('docName').textContent=doc?.name||'Word (.docx), textaskrá (.txt) eða Markdown (.md)';
+ $('deckName').textContent=deck?(deck.name+(deck.size?' ('+fmtSize(deck.size)+')':'')):'PowerPoint (.pptx) eða PDF';
+ $('docName').textContent=doc?(doc.name+(doc.size?' ('+fmtSize(doc.size)+')':'')):'Word (.docx), textaskrá (.txt) eða Markdown (.md)';
  $('omitDeck').hidden=!deck;$('omitDoc').hidden=!doc;$('optDoc').hidden=!doc;
  $('slotDoc').hidden=!!backup;$('slotDeck').hidden=!!backup||attaching;
  msg('backupHint',backup?'Opna afritið „'+backup.name+'“':'');
- $('openHint').hidden=!!backup;$('readFiles').disabled=!(deck||doc||backup);
+ $('openHint').hidden=!!backup;
+ const ready=!!(deck||doc||backup);
+ $('readFiles').disabled=!ready;
+ $('readFiles').textContent=ready?'Skoða efnið →':'Skoða efnið';
  $('slotDeck').classList.toggle('supplied',!!deck);$('slotDoc').classList.toggle('supplied',!!doc)
 }
-function handleFiles(files){
+async function handleFiles(files){
  if(!files.length)return;
  const incoming={};
  try{
   for(const f of files){
-   const kind=ext(f),key=['pptx','pdf'].includes(kind)?'deck':['docx','txt','md'].includes(kind)?'doc':kind==='json'?'backup':'';
+   const kind=await detectFileKind(f);
+   const key=['pptx','pdf'].includes(kind)?'deck':['docx','txt','md'].includes(kind)?'doc':kind==='json'?'backup':'';
    if(!key||attaching&&key!=='doc')warn(attaching?'Veldu Word-skjal (.docx) eða textaskrá (.txt eða .md).':'Veldu .pptx, .pdf, .docx, .txt, .md eða JSON-afrit úr Æfingasal.');
    if(incoming[key]||key==='backup'&&files.length>1)warn('Veldu eina glæruskrá og eitt glósuskjal eða eitt afrit.');
    if(f.size>(key==='doc'?28:140)*1024*1024)warn('Skráin er of stór. Prófaðu að skipta efninu í tvo hluta.');
    incoming[key]=f
   }
   if(incoming.backup||upload.backup)upload={};
-  Object.assign(upload,incoming);msg('loadError','');updateFiles()
+  Object.assign(upload,incoming);msg('loadError','');updateFiles();
+  if($('readFiles')&&!$('readFiles').disabled)$('readFiles').scrollIntoView({block:'nearest',behavior:'smooth'});
  }catch(e){msg('loadError',e.localMessage||'Athugaðu skrárnar.')}
 }
 function importError(e,f){
  if(e.localMessage)return e.localMessage;
+ const k=fileKindSync(f);
+ if(e.name==='NotReadableError'||e.name==='SecurityError')return 'Tækið gat ekki lesið „'+(f?.name||'skrána')+'“ beint úr skýinu (t.d. Google Drive). Sæktu skrána fyrst í tækið og veldu hana svo aftur.';
  if(e.name==='PasswordException')return 'Veldu eintak sem þarf ekki lykilorð.';
  if(/Archive limit/.test(e.message))return 'Of stórt skjal til að lesa hér. Prófaðu að skipta því upp.';
- if(!window.DecompressionStream&&['pptx','docx'].includes(ext(f)))return 'Þessi vafri getur ekki opnað Office-skjöl. Prófaðu nýrri vafra.';
- return 'Gat ekki opnað „'+f.name+'“. '+(ext(f)==='pptx'?'Prófaðu að vista glærurnar sem PDF.':ext(f)==='docx'?'Prófaðu Word-skjal án lykilorðs eða límdu textann inn.':'Athugaðu skrána og reyndu aftur.')
+ if(!window.DecompressionStream&&['pptx','docx'].includes(k))return 'Þessi vafri getur ekki opnað Office-skjöl. Prófaðu nýrri vafra.';
+ return 'Gat ekki opnað „'+(f?.name||'skrána')+'“. '+(k==='pptx'?'Prófaðu að vista glærurnar sem PDF (villa: '+(e?.message||'ókend')+')':k==='docx'?'Prófaðu Word-skjal án lykilorðs eða límdu textann inn.':'Athugaðu skrána og reyndu aftur.')
 }
 async function startImport(){
  const {deck,doc,backup}=upload;let f=deck||backup||doc;
@@ -2684,8 +2733,9 @@ async function startImport(){
   let m=attaching?cloneModel(draft):emptySource(),at=attaching?pick:0;
   if(backup)[m,at]=await readBackup(backup);
   if(deck){
-   m.deck=deck.name;m.cards=await (ext(deck)==='pptx'?readPpt:readPdf)(deck,progress);
-   m.basis=ext(deck)==='pptx'?'Minnispunktar úr PowerPoint birtast í handritinu.':'Hægt er að tengja glósuskjal eða skrifa beint í reitina.'
+   const dk=await detectFileKind(deck);
+   m.deck=deck.name;m.cards=await (dk==='pptx'?readPpt:readPdf)(deck,progress);
+   m.basis=dk==='pptx'?'Minnispunktar úr PowerPoint birtast í handritinu.':'Hægt er að tengja glósuskjal eða skrifa beint í reitina.'
   }
   if(doc){
    f=doc;$('waitMessage').textContent='Tengi glósur';m.doc=doc.name;
@@ -2735,7 +2785,7 @@ function save(){if(validate())downloadModel(textModel(getDraft()))}
 function bindApp(){
  for(const [id,input] of Object.entries({pickBoth:'bothFiles',pickDeck:'deckFile',pickDoc:'docFile',openBackup:'backupFile'})){
   $(id).onclick=()=>$(input).click();
-  $(input).onchange=()=>{handleFiles([...$(input).files]);$(input).value=''}
+  $(input).onchange=()=>{const picked=[...($(input).files||[])];setTimeout(()=>{try{$(input).value=''}catch{}},0);if(picked.length)handleFiles(picked)}
  }
  for(const id of ['itemTitle','itemGoal','shortEdit','longEdit'])$(id).oninput=updateDraft;
  $('itemHidden').onchange=updateDraft;
