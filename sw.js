@@ -1,5 +1,5 @@
-/* Æfingasalur v4 offline-first Service Worker (cache-only after install). */
-const CACHE = 'aefingasalur-pwa-v4';
+/* Æfingasalur v4.1 offline-first Service Worker (cache-only after install). */
+const CACHE = 'aefingasalur-pwa-v5';
 const ASSETS = [
   './',
   './index.html',
